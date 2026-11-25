@@ -475,3 +475,13 @@ model LedgerOrderLine {
   @@index([orderId])
   @@index([productId])
 }
+
+// Product cover images kept in the database when Supabase Storage is not configured (self-hosted deployments such as Railway).
+// The key is the object name ({productId}-{timestamp}.webp); served publicly at /product-images/{key}, like the public Supabase bucket.
+model ProductImageBlob {
+  key         String   @id
+  contentType String   @default("image/webp")
+  data        Bytes
+  size        Int
+  createdAt   DateTime @default(now())
+}

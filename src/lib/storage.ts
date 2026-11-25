@@ -1,7 +1,11 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import sharp from 'sharp';
+import prisma from '@/lib/db';
 
 export const STORAGE_BUCKET = 'product-images';
+/** Public path of the images kept in the database (src/app/product-images/[key]/route.ts). */
+export const DB_IMAGE_PATH = '/product-images/';
+export const IMAGE_KEY_RX = /^[A-Za-z0-9_-]{1,120}\.webp$/;
 export const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export const ALLOWED_MIME_TYPES = new Set([
@@ -44,6 +48,22 @@ function getSupabaseConfig(): { url: string; serviceKey: string } {
   }
 
   return { url, serviceKey };
+}
+
+/**
+ * Where product images are kept. STORAGE_BACKEND=supabase|database forces one; otherwise Supabase when its URL and service key are
+ * configured (the Vercel deployment), else the application's own database (self-hosted deployments such as Railway, where the
+ * Supabase variables are absent — uploading a brand with a photo used to fail with STORAGE_CONFIG_ERROR there).
+ */
+export function storageBackend(): 'supabase' | 'database' {
+  const forced = (process.env.STORAGE_BACKEND || '').trim().toLowerCase();
+  if (forced === 'supabase' || forced === 'database') return forced;
+  try {
+    getSupabaseConfig();
+    return 'supabase';
+  } catch {
+    return 'database';
+  }
 }
 
 /**
@@ -156,15 +176,22 @@ export async function uploadProductImage(
   productId: string,
   fileBuffer: Buffer
 ): Promise<{ success: boolean; imageUrl: string; objectKey: string }> {
-  await ensureStorageBucket();
-  const supabase = getSupabaseAdmin();
-
   // Validate and optimize in memory
   const processed = await validateAndProcessImage(fileBuffer);
 
   // Safe unique filename: {productId}-{timestamp}.webp
-  const cleanId = productId.replace(/[^a-zA-Z0-9_-]/g, '');
+  const cleanId = productId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
   const objectKey = `${cleanId}-${Date.now()}.webp`;
+
+  if (storageBackend() === 'database') {
+    await prisma.productImageBlob.create({
+      data: { key: objectKey, contentType: 'image/webp', data: processed.buffer, size: processed.buffer.length }
+    });
+    return { success: true, imageUrl: `${DB_IMAGE_PATH}${objectKey}`, objectKey };
+  }
+
+  await ensureStorageBucket();
+  const supabase = getSupabaseAdmin();
 
   const { error: uploadError } = await supabase.storage
     .from(STORAGE_BUCKET)
@@ -220,6 +247,19 @@ export function extractStorageObjectKey(imageUrlOrKey: string): string | null {
 export async function deleteProductImage(imageUrlOrKey: string): Promise<boolean> {
   const objectKey = extractStorageObjectKey(imageUrlOrKey);
   if (!objectKey) return false;
+
+  // An image kept in the database: its own path, or a bare key while the database is the active backend
+  const inDatabase = imageUrlOrKey.startsWith(DB_IMAGE_PATH)
+    || (!imageUrlOrKey.startsWith('http') && !imageUrlOrKey.startsWith('/') && storageBackend() === 'database');
+  if (inDatabase) {
+    try {
+      const { count } = await prisma.productImageBlob.deleteMany({ where: { key: objectKey } });
+      return count > 0;
+    } catch (err: any) {
+      console.warn(`[DB Image Delete Warning] Error removing ${objectKey}:`, err?.message);
+      return false;
+    }
+  }
 
   try {
     const supabase = getSupabaseAdmin();
