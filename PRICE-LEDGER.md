@@ -2,8 +2,10 @@
 
 A module of the ordering system for the team that keeps prices and checks SAP sales orders. It was first a stand-alone page on
 claude.ai (manual «가격·할인 검증 대장 사용 설명서», 2026-11-05); since 2026-11-18 it lives here, with the system's own sign-in,
-permissions, audit log and database. The page, its four languages (한국어 / English / Русский / Oʻzbekcha) and every calculation
-are the original ones; only the storage changed.
+permissions, audit log and database. Since 2026-12-04 its screens are the ordering system's own React pages inside the admin and
+seller consoles (same menu, header, controls and colours as the other pages) and its texts follow the system's language switcher
+(Русский / Oʻzbekcha / English); every calculation and the API are the original ones. The Korean texts of the stand-alone page are
+not shown (the system has no Korean locale).
 
 ## What it does
 
@@ -25,12 +27,13 @@ are the original ones; only the storage changed.
 
 | What | Where |
 |---|---|
-| Page | `/ledger` — `src/app/ledger/route.ts` serves one HTML document; script and styles in `public/ledger-assets/` |
+| Pages | `/admin/ledger` (admin console, menu «Реестр цен») and `/seller/ledger` (seller console, tab «Реестр цен») — `src/app/admin/ledger/page.tsx`, `src/app/seller/ledger/page.tsx`; the screens are `src/components/ledger/` (workspace, six tabs, dialogs, building blocks); texts in the `ledger` section of `src/i18n/dictionaries/*.ts` |
+| Old address | `/ledger` — `src/app/ledger/route.ts` sends to `/seller/ledger` when the seller console is the person's home page or they have no admin console, otherwise to `/admin/ledger` |
 | API | `/api/ledger/*` — `src/app/api/ledger/[...path]/route.ts` |
-| Rules (pure) | `src/lib/ledger/calc.ts` — the same formulas the page script uses |
+| Rules (pure) | `src/lib/ledger/calc.ts` — the pages render and preview with the same functions the server applies |
 | Database operations | `src/lib/ledger/service.ts`, Excel in `src/lib/ledger/export.ts` |
 | Tables | `LedgerProduct`, `LedgerPrice`, `LedgerDistributor`, `LedgerPriceChange`, `LedgerOrder`, `LedgerOrderLine` (migration `20261118160000_add_price_ledger`, additive); settings in `SystemSetting`, key `ledger.config` |
-| Tests | `npx tsx scripts/test-ledger-calc.ts` (27 checks, no database) |
+| Tests | `npx tsx scripts/test-ledger-calc.ts` (27 checks, no database), `npx tsx scripts/test-ledger-format.ts` (number helpers of the pages) |
 
 The ledger keeps its own registry of products and distributors, linked to `Product` (by SKU) and `Company` when they exist. The
 ordering engine does not read the ledger's tables and its prices are not changed by the ledger.
@@ -44,6 +47,10 @@ Two permissions in the role templates (group «Реестр цен и скидо
 
 The super administrator has both. By default «Менеджер продаж» gets `ledger:view`, «Бухгалтерия / Финансы» gets both (new
 installations; existing role templates are edited in Admin → Roles). Every change is written to the audit log as `LEDGER_*`.
+With `ledger:view` alone the pages are read-only (no entry or edit controls); the server refuses writes either way.
+
+`/admin/ledger` needs the admin console as well (as every admin page); `/seller/ledger` is open to `ledger:view` / `ledger:edit`
+alone, so a role that has only the ledger opens it in the seller console's frame (without the seller's other tabs).
 
 ## Hosting on Railway
 

@@ -104,7 +104,12 @@ export async function middleware(req: NextRequest) {
   const isSellerPath = pathname.startsWith('/seller');
   const isCustomerPath = pathname.startsWith('/customer');
   const isAnalyticsPath = pathname.startsWith('/analytics');
-  const isLedgerPath = pathname === '/ledger' || pathname.startsWith('/ledger/');
+  // The price & discount ledger: its page in the seller console (/seller/ledger) and in the admin console (/admin/ledger),
+  // and the old address /ledger that sends to one of them.
+  const isLedgerPath = pathname === '/ledger' || pathname.startsWith('/ledger/') ||
+    pathname === '/seller/ledger' || pathname.startsWith('/seller/ledger/') ||
+    pathname === '/admin/ledger' || pathname.startsWith('/admin/ledger/');
+  const isSellerLedgerPath = pathname === '/seller/ledger' || pathname.startsWith('/seller/ledger/');
   const isApiPath = pathname.startsWith('/api');
   const isAuthApi = pathname.startsWith('/api/auth');
 
@@ -260,8 +265,8 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  // 8. Seller console
-  if (isSellerPath) {
+  // 8. Seller console (its ledger page is open to ledger:view / ledger:edit alone — rule 11)
+  if (isSellerPath && !isSellerLedgerPath) {
     if (!hasPermission(payload, ['orders:create', 'orders:view_all', 'orders:edit', 'products:stock_update', 'analytics:view'])) {
       return isApiPath
         ? new NextResponse(JSON.stringify({ error: 'Доступ запрещен (требуются права менеджера заказов).' }), { status: 403, headers: { 'Content-Type': 'application/json' } })
@@ -287,7 +292,7 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  // 11. Price & discount ledger (the page; /api/ledger checks the live permissions in its handlers)
+  // 11. Price & discount ledger (the pages; /api/ledger checks the live permissions in its handlers)
   if (isLedgerPath) {
     if (!hasPermission(payload, ['ledger:view', 'ledger:edit'])) {
       return new NextResponse('Доступ запрещен', { status: 403 });

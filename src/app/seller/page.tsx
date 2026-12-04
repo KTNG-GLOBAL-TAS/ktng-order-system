@@ -3,9 +3,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
-  Briefcase, Download, Filter, Search, UserCheck, AlertCircle, 
+  Download, Filter, Search, UserCheck, AlertCircle, 
   Loader2, DollarSign, Package, Layers, TrendingUp, ShoppingBag, Eye, MessageSquare, 
-  BarChart3, BadgePercent, Edit, Plus, Trash2, Check, X, Shield, RefreshCw, FileSpreadsheet, Upload, CheckCircle2, Calendar, XCircle,
+  Edit, Plus, Trash2, Check, X, Shield, RefreshCw, FileSpreadsheet, Upload, CheckCircle2, Calendar, XCircle,
   ChevronDown, ChevronUp
 } from 'lucide-react';
 import { breakdownPacks, formatCaseQuantity } from '@/lib/conversion';
@@ -14,6 +14,7 @@ import { useTranslation } from '@/i18n/context';
 import { DocumentPreviewModal } from '@/components/DocumentPreviewModal';
 import OrderPeriodFilter from '@/components/OrderPeriodFilter';
 import DeleteDraftModal from '@/components/DeleteDraftModal';
+import SellerConsoleTabs from '@/components/SellerConsoleTabs';
 
 interface CommentItem {
   id: string;
@@ -518,6 +519,11 @@ export default function SellerDashboard() {
     loadProducts();
   }, []);
 
+  // Coming back from another seller page (the price ledger) to the SKU tab: /seller?tab=products
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'products') setActiveTab('products');
+  }, []);
+
   useEffect(() => {
     if (activeTab === 'products') {
       loadProducts();
@@ -806,46 +812,11 @@ export default function SellerDashboard() {
       )}
 
       {/* Tab Switcher Navigation */}
-      <div className="flex border-b border-white/5 gap-2 select-none">
-        <button
-          onClick={() => setActiveTab('orders')}
-          className={`px-5 py-3 text-xs font-extrabold uppercase tracking-wider transition-all border-b-2 flex items-center gap-2 ${
-            activeTab === 'orders' 
-              ? 'border-cyan-500 text-cyan-400 bg-cyan-500/5' 
-              : 'border-transparent text-slate-400 hover:text-white hover:bg-white/5'
-          }`}
-        >
-          <Briefcase className="w-4 h-4" />
-          <span>{t('seller.incomingOrders')}</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('products')}
-          className={`px-5 py-3 text-xs font-extrabold uppercase tracking-wider transition-all border-b-2 flex items-center gap-2 ${
-            activeTab === 'products' 
-              ? 'border-cyan-500 text-cyan-400 bg-cyan-500/5' 
-              : 'border-transparent text-slate-400 hover:text-white hover:bg-white/5'
-          }`}
-        >
-          <ShoppingBag className="w-4 h-4" />
-          <span>{t('seller.skuMonitoring')}</span>
-        </button>
-        <a
-          href="/analytics"
-          className="px-5 py-3 text-xs font-extrabold uppercase tracking-wider transition-all border-b-2 border-transparent text-slate-400 hover:text-white hover:bg-white/5 flex items-center gap-2"
-        >
-          <BarChart3 className="w-4 h-4 text-cyan-400" />
-          <span>{t('navigation.analytics')}</span>
-        </a>
-        {(isSuperadmin || permissions.includes('ledger:view') || permissions.includes('ledger:edit')) && (
-          <a
-            href="/ledger"
-            className="px-5 py-3 text-xs font-extrabold uppercase tracking-wider transition-all border-b-2 border-transparent text-slate-400 hover:text-white hover:bg-white/5 flex items-center gap-2"
-          >
-            <BadgePercent className="w-4 h-4 text-cyan-400" />
-            <span>{t('navigation.priceLedger')}</span>
-          </a>
-        )}
-      </div>
+      <SellerConsoleTabs
+        active={activeTab}
+        onSelect={setActiveTab}
+        canLedger={isSuperadmin || permissions.includes('ledger:view') || permissions.includes('ledger:edit')}
+      />
 
       {activeTab === 'orders' ? (
         <>
