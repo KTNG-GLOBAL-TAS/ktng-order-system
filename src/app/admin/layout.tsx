@@ -105,7 +105,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const allMenuItems = [
     { name: t('navigation.dashboard'), path: '/admin', icon: LayoutDashboard, required: [] },
     { name: t('navigation.analytics'), path: '/analytics', icon: BarChart3, required: ['analytics:view'] },
-    { name: t('navigation.priceLedger'), path: '/ledger', icon: BadgePercent, required: ['ledger:view', 'ledger:edit'] },
+    { name: t('navigation.priceLedger'), path: '/admin/ledger', icon: BadgePercent, required: ['ledger:view', 'ledger:edit'] },
     { name: t('navigation.users'), path: '/admin/users', icon: Users, required: ['users:read', 'users:manage'] },
     { name: t('navigation.roles'), path: '/admin/roles', icon: KeyRound, required: ['roles:manage', 'users:manage'] },
     { name: t('navigation.companies'), path: '/admin/companies', icon: Building2, required: ['companies:read', 'companies:manage'] },

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { FileSpreadsheet, LogOut, User, Loader2, Leaf, Shield } from 'lucide-react';
 import { useTranslation } from '@/i18n/context';
@@ -19,6 +19,7 @@ interface AuthUser {
 
 export default function SellerLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -42,8 +43,11 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
           const hasSellerAccess = isSuper || userPerms.some((p: string) => [
             'orders:create', 'orders:view_all', 'orders:edit', 'products:stock_update', 'analytics:view'
           ].includes(p));
+          // The price ledger page of the console is open to ledger:view / ledger:edit alone (as the middleware allows)
+          const onLedger = pathname === '/seller/ledger' || pathname.startsWith('/seller/ledger/');
+          const hasLedgerAccess = userPerms.includes('ledger:view') || userPerms.includes('ledger:edit');
 
-          if (hasSellerAccess) {
+          if (hasSellerAccess || (onLedger && hasLedgerAccess)) {
             if (isMounted) {
               setUser(data.user);
               setLoading(false);
@@ -62,7 +66,7 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
     }
     verifySeller();
     return () => { isMounted = false; };
-  }, [router]);
+  }, [router, pathname]);
 
   const handleLogout = async () => {
     try {
@@ -86,6 +90,10 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
   const isSuper = user?.role === 'ADMIN' || user?.roleName === 'Суперадминистратор' || (user?.permissions || []).includes('*');
   const hasAdminAccess = isSuper || (user?.permissions || []).some(p => [
     'users:read', 'users:manage', 'roles:manage', 'companies:manage', 'products:manage', 'promotions:manage', 'settings:manage'
+  ].includes(p));
+  // a person who has only the price ledger (no seller console) has no seller profile page either
+  const hasSellerConsole = isSuper || (user?.permissions || []).some(p => [
+    'orders:create', 'orders:view_all', 'orders:edit', 'products:stock_update', 'analytics:view'
   ].includes(p));
 
   return (
@@ -131,13 +139,15 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
                   {user?.roleName || t('auth.sellerRole')}
                 </span>
               </div>
-              <Link 
-                href="/seller/profile" 
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 hover:text-white transition-all"
-                title={t('navigation.profile')}
-              >
-                <User className="h-4 w-4" />
-              </Link>
+              {hasSellerConsole && (
+                <Link 
+                  href="/seller/profile" 
+                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 hover:text-white transition-all"
+                  title={t('navigation.profile')}
+                >
+                  <User className="h-4 w-4" />
+                </Link>
+              )}
               <button 
                 onClick={handleLogout}
                 className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-all"
